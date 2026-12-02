@@ -6,6 +6,7 @@ use std::{
 };
 
 use crate::{
+  chat::chat_row,
   config::Config,
   protocol::{BridgeCommand, BridgeEvent, MemberState, Notification, SoundboardSoundPayload},
   user::{Activity, Speech, User},
@@ -123,7 +124,10 @@ impl AppState {
       BridgeEvent::ChannelLeft => self.call = None,
       BridgeEvent::MessageNotification { mut message } => {
         message.icon = message.icon.replace(".webp", ".png");
-        return Some(self.notify(message, now));
+        return self.notify(message, now);
+      }
+      BridgeEvent::VoiceChannelMessage { message } => {
+        return chat_row(self, message).and_then(|row| self.notify(row, now));
       }
       BridgeEvent::StreamerMode { enabled } => self.is_censor = enabled,
       BridgeEvent::SoundboardUpdate {
@@ -201,8 +205,14 @@ impl AppState {
     }
   }
 
-  /// Shows a notification, dropping the oldest beyond the configured maximum.
-  pub fn notify(&mut self, notification: Notification, now: Instant) -> Timer {
+  /// Shows a notification, dropping the oldest beyond the configured maximum. A message already
+  /// on screen, such as a voice channel chat message that also mentions the user, is not shown
+  /// again.
+  pub fn notify(&mut self, notification: Notification, now: Instant) -> Option<Timer> {
+    let shown = |shown: &Shown| shown.notification.message_id == notification.message_id;
+    if notification.message_id.is_some() && self.messages.iter().any(shown) {
+      return None;
+    }
     let at = now + NOTIFICATION_TIMEOUT;
     self.messages.push(Shown {
       notification,
@@ -211,10 +221,10 @@ impl AppState {
     let max = self.config.max_notifications as usize;
     let excess = self.messages.len().saturating_sub(max);
     self.messages.drain(..excess);
-    Timer {
+    Some(Timer {
       at,
       kind: TimerKind::ExpireMessages,
-    }
+    })
   }
 
   /// Applies a due timer and reports whether anything visible changed.
@@ -372,8 +382,9 @@ impl AppHandle {
   }
 
   pub fn notify(&self, notification: Notification) {
-    let timer = self.update(|state| state.notify(notification, Instant::now()));
-    let _ = self.timer_tx.send(timer);
+    if let Some(timer) = self.update(|state| state.notify(notification, Instant::now())) {
+      let _ = self.timer_tx.send(timer);
+    }
   }
 
   pub fn send(&self, command: BridgeCommand) {
@@ -409,12 +420,17 @@ impl PartialEq for AppHandle {
 
 #[cfg(test)]
 mod tests {
-  use std::time::{Duration, Instant};
+  use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
+  };
 
   use super::{AppState, Timer, TimerKind};
   use crate::{
     config::Config,
-    protocol::{BridgeCommand, BridgeEvent, MemberState, Notification, SoundboardSoundPayload},
+    protocol::{
+      BridgeCommand, BridgeEvent, ChatMessage, MemberState, Notification, SoundboardSoundPayload,
+    },
     user::{Activity, Speech, User, UserVoiceState},
   };
 
@@ -755,6 +771,48 @@ mod tests {
   }
 
   #[test]
+  fn a_message_on_screen_is_not_shown_twice() {
+    let mut state = joined();
+    state.config.show_voice_chat = true;
+    let now = Instant::now();
+    let chat = BridgeEvent::VoiceChannelMessage {
+      message: ChatMessage {
+        message_id: "m".into(),
+        channel_id: "voice".into(),
+        guild_id: "guild".into(),
+        author_id: "peer".into(),
+        author: "Peer".into(),
+        avatar: None,
+        content: "@me hi".into(),
+        mentions: HashMap::new(),
+        channel_name: None,
+        guild_name: None,
+      },
+    };
+    let mention = BridgeEvent::MessageNotification {
+      message: Notification {
+        title: "Peer".into(),
+        message_id: Some("m".into()),
+        ..Notification::default()
+      },
+    };
+
+    assert!(state.apply(chat.clone(), now).is_some());
+    assert_eq!(state.apply(mention, now), None);
+    assert_eq!(state.apply(chat, now), None);
+    assert_eq!(state.messages.len(), 1);
+    assert_eq!(state.messages[0].notification.title, "Peer");
+
+    state.notify(Notification::default(), now);
+    state.notify(Notification::default(), now);
+    assert_eq!(
+      state.messages.len(),
+      3,
+      "rows without a message are never merged"
+    );
+  }
+
+  #[test]
   fn leaving_the_channel_clears_members() {
     let mut state = joined();
     state.apply(BridgeEvent::ChannelLeft, Instant::now());
@@ -823,7 +881,7 @@ mod tests {
     state.apply(
       BridgeEvent::SoundboardUpdate {
         sounds: vec![sound("c", Some("g"))],
-        guild_names: std::collections::HashMap::new(),
+        guild_names: HashMap::new(),
       },
       now,
     );

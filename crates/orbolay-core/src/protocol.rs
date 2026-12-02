@@ -61,6 +61,10 @@ pub enum BridgeEvent {
   MessageNotification {
     message: Notification,
   },
+  /// A message posted in the text chat of the user's voice channel.
+  VoiceChannelMessage {
+    message: ChatMessage,
+  },
   StreamerMode {
     enabled: bool,
   },
@@ -113,6 +117,30 @@ pub struct Notification {
   pub guild_id: Option<String>,
   pub channel_id: Option<String>,
   pub message_id: Option<String>,
+}
+
+/// A text chat message, with names resolved by the bridge.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatMessage {
+  pub message_id: String,
+  pub channel_id: String,
+  pub guild_id: String,
+  pub author_id: String,
+  /// The author's server nickname, display name, or username.
+  pub author: String,
+  /// Discord avatar hash; `None` uses the default avatar.
+  #[serde(default)]
+  pub avatar: Option<String>,
+  #[serde(default, deserialize_with = "nullable")]
+  pub content: String,
+  /// Names of the users mentioned in `content`, by user ID.
+  #[serde(default, deserialize_with = "nullable")]
+  pub mentions: HashMap<String, String>,
+  #[serde(default)]
+  pub channel_name: Option<String>,
+  #[serde(default)]
+  pub guild_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -195,6 +223,33 @@ mod tests {
       ),
       ("T", "", "")
     );
+  }
+
+  #[test]
+  fn voice_channel_messages_default_their_optional_fields() {
+    let BridgeEvent::VoiceChannelMessage { message } = event(json!({
+      "cmd": "VOICE_CHANNEL_MESSAGE",
+      "message": {
+        "messageId": "m",
+        "channelId": "voice",
+        "guildId": "guild",
+        "authorId": "1",
+        "author": "Peer",
+        "content": null,
+        "mentions": null
+      }
+    })) else {
+      panic!("wrong variant");
+    };
+    assert_eq!(
+      (
+        message.author.as_str(),
+        message.content.as_str(),
+        message.avatar
+      ),
+      ("Peer", "", None)
+    );
+    assert!(message.mentions.is_empty());
   }
 
   #[test]

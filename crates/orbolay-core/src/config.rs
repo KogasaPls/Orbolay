@@ -148,6 +148,8 @@ pub struct Config {
   pub max_notifications: u32,
   /// Wrap long notification bodies onto several lines in the built-in template.
   pub multiline_notification_bodies: bool,
+  /// Show messages from the voice channel's text chat as notifications.
+  pub show_voice_chat: bool,
   pub message_alignment: Corner,
   pub user_alignment: Corner,
   pub message_offset_x: i32,
@@ -181,6 +183,7 @@ impl Default for Config {
       enable_message_notifications: true,
       max_notifications: 3,
       multiline_notification_bodies: false,
+      show_voice_chat: false,
       message_alignment: Corner::TopRight,
       user_alignment: Corner::TopLeft,
       message_offset_x: 0,
@@ -216,6 +219,7 @@ struct RawConfig {
   enable_message_notifications: Lenient<bool>,
   max_notifications: Lenient<u32>,
   multiline_notification_bodies: Lenient<bool>,
+  show_voice_chat: Lenient<bool>,
   message_alignment: Lenient<Corner>,
   user_alignment: Lenient<Corner>,
   message_offset_x: Lenient<i32>,
@@ -267,6 +271,7 @@ impl From<RawConfig> for Config {
         .unwrap_or(d.enable_message_notifications),
       max_notifications: raw.max_notifications.0.unwrap_or(d.max_notifications),
       multiline_notification_bodies: raw.multiline_notification_bodies.0.unwrap_or_default(),
+      show_voice_chat: raw.show_voice_chat.0.unwrap_or_default(),
       message_alignment: raw.message_alignment.0.unwrap_or(d.message_alignment),
       user_alignment: raw.user_alignment.0.unwrap_or(d.user_alignment),
       message_offset_x: raw.message_offset_x.0.unwrap_or_default(),

@@ -70,6 +70,17 @@ impl User {
 
 use crate::protocol::MemberState;
 
+/// The CDN URL of a Discord avatar; `None` gives the default avatar for `user_id`.
+pub fn avatar_url(user_id: &str, avatar: Option<&str>) -> String {
+  avatar.map_or_else(
+    || {
+      let index = user_id.parse::<u64>().map_or(0, |id| (id >> 22) % 6);
+      format!("https://cdn.discordapp.com/embed/avatars/{index}.png")
+    },
+    |hash| format!("https://cdn.discordapp.com/avatars/{user_id}/{hash}.png?size=160"),
+  )
+}
+
 /// Discord local volume range is 0 to this, with 100 as the default.
 pub const MAX_VOLUME: f32 = 200.;
 

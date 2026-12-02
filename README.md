@@ -10,7 +10,8 @@ the official-client IPC mode, Windows and macOS support, and the update checker 
 # Features
 
 * Voice channel members and their state (speaking, muted, deafened, streaming)
-* Message notifications that jump to the message when clicked
+* Message notifications, optionally with your voice channel's text chat, that jump to the message
+  when clicked
 * Mute, deafen, disconnect, and stop-stream controls
 * Per-user volume (right-click a member)
 * Soundboard

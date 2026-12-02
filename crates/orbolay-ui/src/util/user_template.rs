@@ -1,6 +1,6 @@
 use orbolay_core::{
   config::USER_TEMPLATES,
-  user::{Speech, User, UserVoiceState},
+  user::{Speech, User, UserVoiceState, avatar_url},
 };
 
 use crate::util::{
@@ -62,7 +62,10 @@ pub fn render_user(
   fill(
     &html,
     &[
-      (AVATAR_TOKEN, &escape_html(&avatar_url(user))),
+      (
+        AVATAR_TOKEN,
+        &escape_html(&avatar_url(&user.id, user.avatar.as_deref())),
+      ),
       (NAME_TOKEN, &escape_html(&user.name)),
       (VOLUME_PERCENT_TOKEN, &format!("{:.0}", user.volume)),
       (
@@ -129,21 +132,6 @@ fn user_template_classes(user: &User, is_self: bool) -> Vec<&'static str> {
   }
 
   classes
-}
-
-fn avatar_url(user: &User) -> String {
-  user.avatar.as_ref().map_or_else(
-    || {
-      let index = user.id.parse::<u64>().map_or(0, |id| (id >> 22) % 6);
-      format!("https://cdn.discordapp.com/embed/avatars/{index}.png")
-    },
-    |hash| {
-      format!(
-        "https://cdn.discordapp.com/avatars/{}/{hash}.png?size=160",
-        user.id
-      )
-    },
-  )
 }
 
 #[cfg(test)]

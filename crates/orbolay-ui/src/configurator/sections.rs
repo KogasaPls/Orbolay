@@ -457,6 +457,12 @@ impl Settings {
         config.enable_message_notifications,
         |cfg, value| cfg.enable_message_notifications = value,
       ),
+      self.toggle(
+        "Show Voice Channel Chat",
+        "Show messages posted in your voice channel's text chat",
+        config.show_voice_chat,
+        |cfg, value| cfg.show_voice_chat = value,
+      ),
       self.number(
         "Maximum Notifications",
         Some("How many notifications show at once, from 1 to 10. A new one past this replaces the oldest"),
