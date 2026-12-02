@@ -92,10 +92,6 @@ async fn serve_listener(
   }
 }
 
-#[expect(
-  clippy::result_large_err,
-  reason = "tungstenite's handshake callback returns this type"
-)]
 fn check_origin(request: &Request, response: Response) -> Result<Response, ErrorResponse> {
   let Some(origin) = request.headers().get("origin") else {
     return Ok(response);
