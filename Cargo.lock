@@ -4036,7 +4036,7 @@ dependencies = [
 
 [[package]]
 name = "orbolay"
-version = "4.3.0"
+version = "4.3.1"
 dependencies = [
  "dirs",
  "env_filter",
@@ -4062,7 +4062,7 @@ dependencies = [
 
 [[package]]
 name = "orbolay-core"
-version = "4.3.0"
+version = "4.3.1"
 dependencies = [
  "dirs",
  "flume",
@@ -4072,7 +4072,7 @@ dependencies = [
 
 [[package]]
 name = "orbolay-keys"
-version = "4.3.0"
+version = "4.3.1"
 dependencies = [
  "evdev",
  "serde",
@@ -4081,7 +4081,7 @@ dependencies = [
 
 [[package]]
 name = "orbolay-ui"
-version = "4.3.0"
+version = "4.3.1"
 dependencies = [
  "flume",
  "freya",
