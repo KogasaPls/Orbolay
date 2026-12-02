@@ -258,22 +258,6 @@ fn app(startup: Startup) -> impl IntoElement {
       }
     });
 
-    // Move the window when the selected display changes
-    let config_rx = app.subscribe_config();
-    let mut display = (
-      startup.config.display_name.clone(),
-      startup.config.display_idx,
-    );
-    spawn_in_window(async move {
-      while let Ok(config) = config_rx.recv_async().await {
-        let selected = (config.display_name.clone(), config.display_idx);
-        if selected != display {
-          display = selected;
-          update_monitor(&config);
-        }
-      }
-    });
-
     if startup.first_run {
       let config_app = app.clone();
       spawn_in_window(async move { open_configurator(&config_app) });
@@ -284,6 +268,21 @@ fn app(startup: Startup) -> impl IntoElement {
 
   // Make the window click-through while closed
   use_side_effect(move || window::set_clickable(view().is_open() || debug));
+
+  // Fit the window to the selected display when the selection changes, and again when the
+  // window's size or scale factor changes: winit rescales a window that moves onto a display
+  // with another scale factor, and the display can change size after sleep.
+  let platform_window = use_hook(|| Platform::get().current_window());
+  let fit = {
+    let config = &model.read().config;
+    (
+      config.display_name.clone(),
+      config.display_idx,
+      *platform_window.root_size.read(),
+      *platform_window.scale_factor.read(),
+    )
+  };
+  use_side_effect_with_deps(&fit, move |_| update_monitor(&model.peek().config));
 
   Overlay {
     app,

@@ -20,6 +20,7 @@ pub fn select_monitor<'a>(
   monitors.get(config.select_display(&names, primary)?)
 }
 
+/// Moves and sizes the overlay window to cover the selected display, unless it already does.
 pub fn update_monitor(config: &Config) {
   let config = config.clone();
   let Some(window_id) = *WINDOW_ID.lock().unwrap() else {
@@ -32,6 +33,15 @@ pub fn update_monitor(config: &Config) {
     let Some(monitor) = select_monitor(&config, primary.as_ref(), &monitors) else {
       return;
     };
+
+    // Wayland does not report window positions, so only the size is compared there.
+    let positioned = w
+      .outer_position()
+      .ok()
+      .is_none_or(|position| position == monitor.position());
+    if positioned && w.inner_size() == monitor.size() {
+      return;
+    }
 
     w.set_outer_position(monitor.position());
     let _ = w.request_inner_size(monitor.size());
