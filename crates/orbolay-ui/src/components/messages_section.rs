@@ -8,6 +8,10 @@ use crate::{
 };
 
 #[derive(PartialEq)]
+#[expect(
+  clippy::struct_excessive_bools,
+  reason = "independent settings and overlay state"
+)]
 pub struct MessagesSection {
   pub messages: Vec<Notification>,
   pub is_open: bool,
@@ -17,6 +21,7 @@ pub struct MessagesSection {
   pub message_offset_y: i32,
   pub messages_semitransparent: bool,
   pub notification_template: Option<String>,
+  pub multiline: bool,
   pub app: AppHandle,
   pub theme: Theme,
   pub ui_scale: UiScale,
@@ -57,6 +62,7 @@ impl Component for MessagesSection {
             message: message.clone(),
             theme: self.theme,
             notification_template: self.notification_template.clone(),
+            multiline: self.multiline,
             ui_scale: scale,
           })
         }

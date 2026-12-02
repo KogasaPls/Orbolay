@@ -457,6 +457,18 @@ impl Settings {
         config.enable_message_notifications,
         |cfg, value| cfg.enable_message_notifications = value,
       ),
+      self.number(
+        "Maximum Notifications",
+        Some("How many notifications show at once, from 1 to 10. A new one past this replaces the oldest"),
+        config.max_notifications,
+        |cfg, n: u32| cfg.max_notifications = n,
+      ),
+      self.toggle(
+        "Multiline Message Text",
+        "Wrap long messages onto up to 3 lines instead of cutting them off. Only applies to the default template",
+        config.multiline_notification_bodies,
+        |cfg, value| cfg.multiline_notification_bodies = value,
+      ),
       self.toggle(
         "Semi-Transparent Notifications",
         "Fade notifications when the overlay is closed",

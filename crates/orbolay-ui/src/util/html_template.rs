@@ -28,9 +28,15 @@ pub struct Template {
   html: String,
   root_name: String,
   root_attrs: Vec<(String, String)>,
+  builtin: bool,
 }
 
 impl Template {
+  /// Whether this is the built-in template, either selected or used in place of an invalid one.
+  pub const fn is_builtin(&self) -> bool {
+    self.builtin
+  }
+
   /// Returns the document with state classes and attributes added to the root element and the
   /// theme variables injected into `<head>`.
   pub fn render_root(
@@ -76,8 +82,9 @@ impl TemplateStore {
   fn builtin(&self) -> Template {
     self
       .builtin
-      .get_or_init(|| {
-        preprocess(&self.spec, self.spec.builtin).expect("the built-in template must be valid")
+      .get_or_init(|| Template {
+        builtin: true,
+        ..preprocess(&self.spec, self.spec.builtin).expect("the built-in template must be valid")
       })
       .clone()
   }
@@ -198,6 +205,7 @@ pub fn preprocess(spec: &TemplateSpec, raw: &str) -> Result<Template, String> {
       .attrs()
       .map(|(name, value)| (name.to_string(), value.to_string()))
       .collect(),
+    builtin: false,
   })
 }
 

@@ -76,6 +76,7 @@ impl Component for Overlay {
         message_offset_y: config.message_offset_y,
         messages_semitransparent: config.messages_semitransparent,
         notification_template: config.notification_template.clone(),
+        multiline: config.multiline_notification_bodies,
         theme,
         ui_scale,
       });

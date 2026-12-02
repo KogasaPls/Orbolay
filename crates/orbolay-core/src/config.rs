@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 pub const DEFAULT_PORT: u16 = 6888;
 pub const MAX_SPEAKING_GRACE_MS: u32 = 5000;
 pub const UI_SCALE_RANGE: std::ops::RangeInclusive<f32> = 0.5..=2.0;
+/// How many notification rows the overlay can show at once.
+pub const MAX_NOTIFICATIONS_RANGE: std::ops::RangeInclusive<u32> = 1..=10;
 
 /// A screen anchor for the voice list, notifications, or the settings button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -142,6 +144,10 @@ pub struct Config {
   pub display_name: Option<String>,
   pub port: u16,
   pub enable_message_notifications: bool,
+  /// The most notification rows shown at once; a new row past it drops the oldest.
+  pub max_notifications: u32,
+  /// Wrap long notification bodies onto several lines in the built-in template.
+  pub multiline_notification_bodies: bool,
   pub message_alignment: Corner,
   pub user_alignment: Corner,
   pub message_offset_x: i32,
@@ -173,6 +179,8 @@ impl Default for Config {
       display_name: None,
       port: DEFAULT_PORT,
       enable_message_notifications: true,
+      max_notifications: 3,
+      multiline_notification_bodies: false,
       message_alignment: Corner::TopRight,
       user_alignment: Corner::TopLeft,
       message_offset_x: 0,
@@ -206,6 +214,8 @@ struct RawConfig {
   display_name: Lenient<String>,
   port: Lenient<u16>,
   enable_message_notifications: Lenient<bool>,
+  max_notifications: Lenient<u32>,
+  multiline_notification_bodies: Lenient<bool>,
   message_alignment: Lenient<Corner>,
   user_alignment: Lenient<Corner>,
   message_offset_x: Lenient<i32>,
@@ -255,6 +265,8 @@ impl From<RawConfig> for Config {
         .enable_message_notifications
         .0
         .unwrap_or(d.enable_message_notifications),
+      max_notifications: raw.max_notifications.0.unwrap_or(d.max_notifications),
+      multiline_notification_bodies: raw.multiline_notification_bodies.0.unwrap_or_default(),
       message_alignment: raw.message_alignment.0.unwrap_or(d.message_alignment),
       user_alignment: raw.user_alignment.0.unwrap_or(d.user_alignment),
       message_offset_x: raw.message_offset_x.0.unwrap_or_default(),
@@ -287,6 +299,10 @@ impl Config {
   pub fn normalized(mut self) -> Self {
     let d = Self::default();
     self.speaking_grace_ms = self.speaking_grace_ms.min(MAX_SPEAKING_GRACE_MS);
+    self.max_notifications = self.max_notifications.clamp(
+      *MAX_NOTIFICATIONS_RANGE.start(),
+      *MAX_NOTIFICATIONS_RANGE.end(),
+    );
     self.ui_scale = if self.ui_scale.is_finite() {
       self
         .ui_scale
@@ -567,8 +583,15 @@ mod tests {
 
   #[test]
   fn out_of_range_values_are_brought_into_range() {
-    let config = parse(json!({"speakingGraceMs": 60000, "uiScale": 9.0, "borderRadius": -4.0}));
+    let config = parse(json!({
+      "speakingGraceMs": 60000,
+      "uiScale": 9.0,
+      "borderRadius": -4.0,
+      "maxNotifications": 0
+    }));
     assert_eq!(config.speaking_grace_ms, 5000);
+    assert_eq!(config.max_notifications, 1);
+    assert_eq!(parse(json!({"maxNotifications": 25})).max_notifications, 10);
     assert!((config.ui_scale - 2.0).abs() < f32::EPSILON);
     assert!(config.border_radius.abs() < f32::EPSILON);
   }

@@ -13,8 +13,6 @@ use crate::{
 
 /// How long a notification stays on screen.
 pub const NOTIFICATION_TIMEOUT: Duration = Duration::from_secs(5);
-/// How many notifications are shown at once.
-pub const MAX_NOTIFICATIONS: usize = 3;
 
 /// Soundboard sounds grouped by guild ID (`None` for Discord's default sounds), with guild
 /// display names.
@@ -203,14 +201,15 @@ impl AppState {
     }
   }
 
-  /// Shows a notification, dropping the oldest beyond [`MAX_NOTIFICATIONS`].
+  /// Shows a notification, dropping the oldest beyond the configured maximum.
   pub fn notify(&mut self, notification: Notification, now: Instant) -> Timer {
     let at = now + NOTIFICATION_TIMEOUT;
     self.messages.push(Shown {
       notification,
       expires_at: at,
     });
-    let excess = self.messages.len().saturating_sub(MAX_NOTIFICATIONS);
+    let max = self.config.max_notifications as usize;
+    let excess = self.messages.len().saturating_sub(max);
     self.messages.drain(..excess);
     Timer {
       at,
@@ -412,7 +411,7 @@ impl PartialEq for AppHandle {
 mod tests {
   use std::time::{Duration, Instant};
 
-  use super::{AppState, MAX_NOTIFICATIONS, Timer, TimerKind};
+  use super::{AppState, Timer, TimerKind};
   use crate::{
     config::Config,
     protocol::{BridgeCommand, BridgeEvent, MemberState, Notification, SoundboardSoundPayload},
@@ -720,15 +719,18 @@ mod tests {
 
   #[test]
   fn notifications_are_capped_and_expire() {
-    let mut state = AppState::default();
+    let mut state = AppState::new(Config {
+      max_notifications: 3,
+      ..Config::default()
+    });
     let now = Instant::now();
-    for i in 0..=MAX_NOTIFICATIONS {
+    for i in 0..=3_u64 {
       state.notify(
         Notification {
           title: i.to_string(),
           ..Notification::default()
         },
-        now + Duration::from_secs(u64::try_from(i).unwrap()),
+        now + Duration::from_secs(i),
       );
     }
     let titles = |state: &AppState| -> Vec<String> {
@@ -746,6 +748,10 @@ mod tests {
     };
     assert!(state.fire(&expire, now + Duration::from_secs(6)));
     assert_eq!(titles(&state), ["2", "3"]);
+
+    state.config.max_notifications = 1;
+    state.notify(Notification::default(), now);
+    assert_eq!(titles(&state), [""]);
   }
 
   #[test]

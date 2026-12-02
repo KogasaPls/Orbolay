@@ -7,7 +7,7 @@ use orbolay_core::{
 use crate::{
   components::TemplateView,
   util::{
-    notification_template::{self, load_notification_template, render_notification},
+    notification_template::{load_notification_template, render_notification},
     scale::{GapsScaleExt, UiScale},
     theme::Theme,
   },
@@ -19,6 +19,7 @@ pub struct MessageRow {
   pub message: Notification,
   pub theme: Theme,
   pub notification_template: Option<String>,
+  pub multiline: bool,
   pub ui_scale: UiScale,
 }
 
@@ -33,11 +34,11 @@ impl Component for MessageRow {
 
   fn render(&self) -> impl IntoElement {
     let scale = self.ui_scale;
-    let (width, height) = TemplateView::scaled_size(notification_template::SIZE, scale);
+    let template = load_notification_template(self.notification_template.as_deref());
+    let rendered = render_notification(&template, &self.message, &self.theme, self.multiline);
+    let (width, height) = TemplateView::scaled_size(rendered.size, scale);
     let message = self.message.clone();
     let app = self.app.clone();
-    let template = load_notification_template(self.notification_template.as_deref());
-    let html = render_notification(&template, &self.message, &self.theme);
 
     rect()
       .direction(Direction::Horizontal)
@@ -48,8 +49,8 @@ impl Component for MessageRow {
       .margin(Gaps::new_all(6.).scaled(scale))
       .cursor(CursorIcon::Pointer)
       .child(TemplateView {
-        html,
-        size: notification_template::SIZE,
+        html: rendered.html,
+        size: rendered.size,
         ui_scale: scale,
       })
       .on_press(move |_| {
